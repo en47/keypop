@@ -1,0 +1,804 @@
+/* ============================================================
+ * KeyPop 控制網頁 — 樣式（Map-first，參考原生「尋找」類 App 的架構）
+ *
+ * 版面：滿版地圖在最底層，上面浮著字標、地圖控制、操作面板
+ *   手機：操作面板是可拖曳的 Bottom Sheet（三段停靠高度由 app.js 計算）
+ *   桌面（≥ 900px）：操作面板改成左側浮動面板，地圖可視範圍更大
+ *
+ * 原則：內容左對齊；用列表、分隔線、字重做層級，不把每項都包成卡片；
+ *       玻璃霧面只用在面板與地圖控制；色彩只用在可以按、或需要注意的地方
+ * ============================================================ */
+
+/* ---------- 1. 設計變數（淺色） ---------- */
+:root {
+  color-scheme: light dark;
+
+  --bg: #F8F9F6;
+  --panel: #FFFFFF;
+  --glass: rgba(255, 255, 255, 0.84);     /* 面板霧面 */
+  --text: #202420;
+  --text-2: #697069;                       /* 白底對比約 5:1 */
+  --text-3: #9AA19A;                       /* 只用在裝飾性的淡字 */
+  --brand: #40594B;                        /* 品牌深綠：主要按鈕、圖示 */
+  --brand-fill: #40594B;
+  --brand-press: #33483C;
+  --brand-text: #40594B;                   /* 綠色文字 */
+  --brand-soft: #E5EEE4;
+  --tile: #F1F3EF;                         /* 尋找按鈕底色 */
+  --tile-press: #E5E9E2;
+  --line: #DDE2DB;
+  --ok: #2E8A56;
+  --danger: #B42318;
+  --grabber: rgba(32, 36, 32, 0.22);
+
+  --shadow-float: 0 1px 2px rgba(20, 30, 22, 0.08), 0 6px 20px rgba(20, 30, 22, 0.1);
+  --shadow-sheet: 0 -1px 0 rgba(20, 30, 22, 0.04), 0 -10px 32px rgba(20, 30, 22, 0.12);
+
+  --r-sheet: 22px;
+  --r-tile: 18px;
+  --r-btn: 14px;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);   /* 自然減速，接近 iOS 面板 */
+
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+
+  /* 面板目前蓋住地圖的範圍（app.js 更新），讓地圖來源標示不被蓋住 */
+  --map-inset-bottom: 0px;
+  --map-inset-left: 0px;
+
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC",
+          "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+
+/* ---------- 2. 深色模式 ---------- */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0F110F;
+    --panel: #1A1D1A;
+    --glass: rgba(28, 31, 28, 0.84);
+    --text: #EEF1EC;
+    --text-2: #A3AAA2;
+    --text-3: #6E756D;
+    --brand: #8FB59C;
+    --brand-fill: #4C6A59;
+    --brand-press: #3F5A4B;
+    --brand-text: #9CC2A9;
+    --brand-soft: #233029;
+    --tile: #242824;
+    --tile-press: #2D322D;
+    --line: #2F352F;
+    --ok: #5CC489;
+    --danger: #FF8A80;
+    --grabber: rgba(238, 241, 236, 0.28);
+    --shadow-float: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 20px rgba(0, 0, 0, 0.35);
+    --shadow-sheet: 0 -10px 32px rgba(0, 0, 0, 0.45);
+  }
+}
+
+/* ---------- 3. 基本設定 ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html {
+  height: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+/* iPhone Safari：跟隨「設定 → 顯示與亮度 → 文字大小」 */
+@supports (font: -apple-system-body) {
+  html { font: -apple-system-body; }
+}
+
+/* 整頁固定不捲動：地圖與面板各自處理手勢，不會出現整頁回彈 */
+body {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 1rem;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1, h2, h3, p, ol, dl, dd, dt { margin: 0; }
+button, select, input { font: inherit; color: inherit; }
+button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+a { color: var(--brand-text); }
+
+:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.icon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-xs { width: 0.875rem; height: 0.875rem; }
+.spin { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* 霧面材質（只用在面板與地圖控制；不支援模糊的瀏覽器改用實色） */
+.panel, .wordmark, .map-controls, .boot, .kp-pin-label,
+.leaflet-control-attribution.leaflet-control {
+  background: var(--panel);
+}
+@supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+  .panel, .wordmark, .map-controls, .boot, .kp-pin-label,
+  .leaflet-control-attribution.leaflet-control {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6);
+    backdrop-filter: blur(24px) saturate(1.6);
+  }
+}
+
+
+/* ============================================================
+ * 4. 地圖
+ * ============================================================ */
+.map {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: var(--bg);
+}
+.leaflet-container {
+  background: var(--bg);
+  font-family: var(--font);
+}
+/* 地圖下方的控制（來源標示）跟著面板高度往上移，不會被蓋住 */
+.leaflet-bottom { bottom: var(--map-inset-bottom); transition: bottom 420ms var(--ease); }
+.leaflet-left   { left: var(--map-inset-left); }
+.leaflet-control-attribution.leaflet-control {
+  margin: 0 8px 6px 0;
+  padding: 2px 8px;
+  border-radius: 8px;
+  font-size: 0.6875rem;
+  color: var(--text-2);
+}
+.leaflet-control-attribution a { color: var(--text-2); }
+
+.map-fallback {
+  position: fixed;
+  top: 40%;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  padding: 0 2rem;
+  text-align: center;
+  color: var(--text-2);
+}
+
+/* ---- KeyPop 地圖標記：白色圓形＋產品小圖 ---- */
+.kp-pin-icon { background: none; border: 0; }
+.kp-pin { position: relative; width: 52px; height: 52px; }
+.kp-pin-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(20, 30, 22, 0.2), 0 8px 20px rgba(20, 30, 22, 0.2);
+  transition: transform 200ms var(--ease);
+}
+.kp-pin-badge .kpd-glyph { width: auto; height: 38px; }
+.kp-pin-dot { width: 16px; height: 16px; border-radius: 50%; background: var(--brand); }
+.kp-pin-icon:active .kp-pin-badge { transform: scale(0.94); }
+.kp-pin-icon:focus-visible { outline: none; }
+.kp-pin-icon:focus-visible .kp-pin-badge { outline: 3px solid var(--brand); outline-offset: 3px; }
+.kp-pin-label {
+  position: absolute;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px 8px;
+  border-radius: 8px;
+  box-shadow: var(--shadow-float);
+  white-space: nowrap;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+
+/* ============================================================
+ * 5. 左上字標、右上地圖控制
+ * ============================================================ */
+.topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: calc(var(--safe-t) + 10px) calc(var(--safe-r) + 12px) 0 calc(var(--safe-l) + 12px);
+  pointer-events: none;            /* 空白處讓手勢穿過去給地圖 */
+}
+.topbar > * { pointer-events: auto; }
+
+.wordmark {
+  padding: 9px 14px;
+  border-radius: 12px;
+  box-shadow: var(--shadow-float);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+.map-controls {
+  display: flex;
+  align-items: stretch;
+  border-radius: var(--r-btn);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+}
+.ctrl {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+.ctrl:active:not(:disabled) { background: rgba(32, 36, 32, 0.08); }
+.ctrl:disabled { color: var(--text-3); cursor: default; }
+#btn-recenter:not(:disabled) { color: var(--brand); }
+.ctrl:focus-visible { outline-offset: -3px; }
+.ctrl-sep { width: 0.5px; margin: 10px 0; background: var(--line); }
+
+.boot {
+  position: fixed;
+  top: 42%;
+  left: 50%;
+  z-index: 30;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  border-radius: 12px;
+  box-shadow: var(--shadow-float);
+  font-size: 0.9375rem;
+  color: var(--text-2);
+  text-align: center;
+  max-width: calc(100vw - 48px);
+}
+
+
+/* ============================================================
+ * 6. 面板共用：登入、操作面板
+ * ============================================================ */
+.panel { color: var(--text); }
+
+/* ---- 登入 ---- */
+.login {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  max-height: 92dvh;
+  overflow-y: auto;
+  padding: 28px calc(var(--safe-r) + 20px) calc(var(--safe-b) + 24px) calc(var(--safe-l) + 20px);
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  box-shadow: var(--shadow-sheet);
+}
+.login-title { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+.login-sub { margin-top: 6px; color: var(--text-2); font-size: 0.9375rem; }
+.login-form { margin-top: 8px; }
+
+.field-label {
+  display: block;
+  margin: 16px 0 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.field {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  font-size: max(1rem, 16px);     /* ≥ 16px：避免 iOS 點選時自動放大 */
+}
+.field:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; border-radius: 12px; }
+select.field { appearance: none; -webkit-appearance: none; }
+
+.form-error { margin-top: 12px; color: var(--danger); font-size: 0.9375rem; }
+.caption { margin-top: 14px; font-size: 0.8125rem; color: var(--text-2); }
+
+/* ---- 主要按鈕（深綠實色） ---- */
+.btn-primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 20px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--r-btn);
+  background: var(--brand-fill);
+  color: #FFFFFF;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 120ms ease-out, background-color 150ms ease, opacity 150ms ease;
+}
+.btn-primary:active:not(:disabled) { transform: scale(0.985); background: var(--brand-press); }
+.btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+/* 定位中：不是「不能按」，而是「正在處理」，所以不要變得太淡 */
+.btn-primary[data-state="pending"]:disabled { opacity: 0.8; cursor: progress; }
+.btn-primary[data-state="ok"] { background: var(--brand-press); }
+
+/* 備援底圖（OpenStreetMap 一般圖磚）：降低彩度，和介面色系一致 */
+.kp-raster { filter: saturate(0.45) contrast(0.95); }
+@media (prefers-color-scheme: dark) {
+  .kp-raster { filter: saturate(0.4) invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85); }
+}
+
+/* 只給螢幕閱讀器朗讀的文字 */
+.sr-only {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0; border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+
+/* ============================================================
+ * 7. Bottom Sheet（手機）
+ * 高度與停靠位置由 app.js 依畫面大小計算：
+ *   --sheet-full：完整展開的高度；面板用 translateY 露出 peek／half／full
+ * ============================================================ */
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  height: var(--sheet-full, 88dvh);
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  box-shadow: var(--shadow-sheet);
+  will-change: transform;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.sheet.is-animating { transition: transform 420ms var(--ease); }
+
+.sheet-grip {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding-top: 4px;
+  cursor: grab;
+}
+.grabber {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+}
+.grabber span { width: 36px; height: 5px; border-radius: 3px; background: var(--grabber); }
+
+.sheet-body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 calc(var(--safe-r) + 20px) calc(var(--safe-b) + 28px) calc(var(--safe-l) + 20px);
+  overscroll-behavior: contain;
+}
+.sheet[data-detent="full"] .sheet-body { overflow-y: auto; }
+
+/* 依露出高度淡入淡出：收合只看標題列，半展開不看詳細資訊 */
+.primary, .details { transition: opacity 180ms ease; }
+.sheet[data-show="head"] .primary,
+.sheet[data-show="head"] .details,
+.sheet[data-show="primary"] .details { opacity: 0; }
+
+/* 完整展開時，地圖來源標示改由面板底部的文字提供 */
+[data-sheet="full"] .leaflet-bottom { opacity: 0; pointer-events: none; }
+
+/* ---- 標題列 ---- */
+.device-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 2px 0 16px;
+}
+.device-head-text { flex: 1; min-width: 0; }
+.sim-note { margin-bottom: 2px; font-size: 0.75rem; font-weight: 600; color: var(--brand-text); }
+.device-name {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+.device-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 0.9375rem;
+  color: var(--text-2);
+}
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-3); }
+.device-status[data-tone="ok"] .dot  { background: var(--ok); }
+.device-status[data-tone="off"] .dot { background: var(--danger); }
+.device-status[data-tone="off"]      { color: var(--text); }
+
+.peek-loc {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 0.875rem;
+  color: var(--text-2);
+  text-align: left;
+  cursor: pointer;
+}
+.peek-loc:disabled { cursor: default; }
+.peek-loc:not(:disabled) .icon { color: var(--brand); }
+
+/* 小產品圖放在淺色底上：白色機身在白色面板上才看得清楚 */
+.device-thumb {
+  flex: none;
+  box-sizing: border-box;
+  width: 64px;
+  height: 96px;
+  padding: 10px 0 8px;
+  border-radius: 16px;
+  background: var(--tile);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.device-thumb .kpd { height: 100%; }
+
+/* ---- 尋找：兩個並排的大按鈕 ---- */
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.action {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 108px;
+  padding: 14px 14px 16px;
+  border: 0;
+  border-radius: var(--r-tile);
+  background: var(--tile);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 120ms ease-out, background-color 200ms ease, color 200ms ease, opacity 200ms ease;
+}
+.action-icon { width: 1.625rem; height: 1.625rem; margin-bottom: auto; color: var(--brand); }
+.action-label { margin-top: 14px; font-size: 1.0625rem; font-weight: 600; line-height: 1.25; }
+.action-sub {
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.action:active:not(:disabled) { transform: scale(0.97); background: var(--tile-press); }
+.action:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* 等待 ESP32 回應 */
+.action[data-state="waiting"] { background: var(--brand-soft); }
+/* 執行中（這顆按鈕變成「停止」）、即將結束、停止中 */
+.action[data-state="running"],
+.action[data-state="ending"],
+.action[data-state="stopping"] {
+  background: var(--brand-fill);
+  color: #FFFFFF;
+}
+.action[data-state="running"] .action-icon,
+.action[data-state="ending"] .action-icon,
+.action[data-state="stopping"] .action-icon { color: #FFFFFF; }
+.action[data-state="running"] .action-sub,
+.action[data-state="ending"] .action-sub,
+.action[data-state="stopping"] .action-sub { color: rgba(255, 255, 255, 0.82); }
+.action[data-state="running"] .action-icon { fill: currentColor; }
+.action[data-state="running"]:active:not(:disabled) { background: var(--brand-press); }
+/* 失敗：只改說明文字的顏色，原因寫在下方 */
+.action[data-state="failed"] .action-sub { color: var(--danger); }
+
+/* 剩餘時間進度條（執行中才顯示） */
+.action-progress {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 8px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.28);
+  overflow: hidden;
+  opacity: 0;
+}
+.action[data-state="running"] .action-progress { opacity: 1; }
+.action-progress span {
+  display: block;
+  height: 100%;
+  background: #FFFFFF;
+  transform-origin: left center;
+  transform: scaleX(var(--progress, 1));
+  transition: transform 250ms linear;
+}
+
+.find-note {
+  min-height: calc(1.45em * 2);   /* 固定保留兩行：文字變長時面板高度不會跳動 */
+  margin-top: 10px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  color: var(--text-2);
+}
+.find-note[data-tone="error"] { color: var(--danger); }
+.find-note[data-tone="ok"]    { color: var(--brand-text); }
+
+.btn-locate { margin-top: 16px; }
+
+/* 定位中／成功／失敗訊息 */
+.loc-msg { margin-top: 12px; font-size: 0.875rem; }
+.msg-title { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.msg-title .icon { width: 1rem; height: 1rem; }
+.msg-body { margin-top: 2px; color: var(--text-2); }
+.loc-msg ol { margin-top: 6px; padding-left: 1.25rem; color: var(--text-2); }
+.loc-msg li + li { margin-top: 4px; }
+.loc-msg[data-tone="ok"] .msg-title      { color: var(--brand-text); }
+.loc-msg[data-tone="error"] .msg-title   { color: var(--danger); }
+.loc-msg[data-tone="pending"] .msg-title { color: var(--text); }
+
+/* ---- 詳細資訊（完整展開） ---- */
+.details { margin-top: 28px; }
+.device-stage { display: flex; justify-content: center; height: 280px; padding: 8px 0 4px; }
+.device-stage .kpd { height: 100%; }
+.device-stage .kpd-svg { width: auto; height: 236px; }
+
+.group-title {
+  margin: 28px 0 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.list { border-top: 0.5px solid var(--line); }
+.list-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  padding: 10px 0;
+  border-bottom: 0.5px solid var(--line);
+}
+.list-row dt, .row-label { color: var(--text); }
+.list-row dd, .row-value {
+  min-width: 0;
+  color: var(--text-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.list-row dd .sub { display: block; font-size: 0.75rem; color: var(--text-3); }
+.tone-ok     { color: var(--ok) !important; }
+.tone-off    { color: var(--danger) !important; }
+.tone-accent { color: var(--brand-text) !important; font-weight: 600; }
+
+.list-note { margin-top: 8px; font-size: 0.8125rem; line-height: 1.5; color: var(--text-2); }
+
+.list-link, .list-button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-bottom: 0.5px solid var(--line);
+  background: none;
+  color: var(--brand-text);
+  font-size: 1rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.list-button:disabled { color: var(--text-3); cursor: default; }
+.list-button.danger { color: var(--danger); }
+#btn-open-sim { margin-top: 28px; border-top: 0.5px solid var(--line); }
+
+.disclosure { border-bottom: 0.5px solid var(--line); }
+.disclosure summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 48px;
+  list-style: none;
+  cursor: pointer;
+}
+.disclosure summary::-webkit-details-marker { display: none; }
+.disclosure summary .icon { color: var(--text-3); transition: transform 200ms var(--ease); }
+.disclosure[open] summary .icon { transform: rotate(90deg); }
+.disclosure ol { margin: 0 0 4px; padding-left: 1.25rem; font-size: 0.9375rem; color: var(--text-2); }
+.disclosure li + li { margin-top: 4px; }
+.disclosure .list-note { margin-bottom: 12px; }
+
+.sheet-foot { margin-top: 24px; }
+.sheet-foot + .sheet-foot { margin-top: 2px; }
+
+
+/* ============================================================
+ * 8. 模擬控制台（只在 ?mock）
+ * ============================================================ */
+.sim {
+  position: fixed;
+  top: calc(var(--safe-t) + 64px);
+  left: calc(var(--safe-l) + 12px);
+  right: calc(var(--safe-r) + 12px);
+  z-index: 40;
+  max-height: 62dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px 18px;
+  border-radius: var(--r-tile);
+  box-shadow: var(--shadow-float);
+}
+.sim-head { display: flex; justify-content: space-between; align-items: center; }
+.sim-title { font-size: 1.0625rem; font-weight: 600; }
+.sim .caption { margin: 2px 0 12px; }
+.sim .list-row { cursor: pointer; }
+.sim-buttons { margin-top: 12px; }
+.sim-json {
+  max-height: 200px;
+  overflow: auto;
+  margin: 0 0 12px;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--tile);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+}
+.text-button {
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--brand-text);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* iOS 風格開關 */
+.switch {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  width: 51px;
+  height: 31px;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--line);
+  cursor: pointer;
+  transition: background-color 200ms ease;
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  transition: transform 220ms var(--ease);
+}
+.switch:checked { background: var(--brand-fill); }
+.switch:checked::after { transform: translateX(20px); }
+
+
+/* ============================================================
+ * 9. 桌面：左側浮動面板，地圖可視範圍更大
+ * ============================================================ */
+@media (min-width: 900px) {
+  .topbar { padding: 16px 16px 0; }
+
+  .sheet,
+  .login {
+    top: 76px;
+    left: 16px;
+    right: auto;
+    bottom: 16px;
+    width: 384px;
+    height: auto !important;
+    max-height: none;
+    transform: none !important;   /* 不用停靠高度 */
+    border-radius: var(--r-tile);
+    box-shadow: var(--shadow-float);
+  }
+  .login { bottom: auto; max-height: calc(100dvh - 92px); }
+  .sheet-grip { display: none; }
+  .sheet-body,
+  .sheet[data-detent] .sheet-body {
+    overflow-y: auto;
+    padding: 20px 22px 24px;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+  .sim { top: 76px; left: auto; right: 16px; width: 360px; max-height: calc(100dvh - 92px); }
+
+  .action:hover:not(:disabled):not([data-state="running"]):not([data-state="ending"]):not([data-state="stopping"]) {
+    background: var(--tile-press);
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--brand-press); }
+  .ctrl:hover:not(:disabled) { background: rgba(32, 36, 32, 0.06); }
+}
+
+
+/* ============================================================
+ * 10. 無障礙偏好
+ * ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  .sheet.is-animating { transition: none; }
+  .leaflet-bottom { transition: none; }
+  .spin { animation: none; }
+  .action, .btn-primary, .switch, .switch::after, .kp-pin-badge,
+  .action-progress span, .disclosure summary .icon, .primary, .details { transition: none; }
+  .action:active:not(:disabled), .btn-primary:active:not(:disabled) { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .panel, .wordmark, .map-controls, .boot, .kp-pin-label,
+  .leaflet-control-attribution.leaflet-control {
+    background: var(--panel) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+@media (prefers-contrast: more) {
+  :root { --line: #8C948B; --text-2: #4A514A; --glass: #FFFFFF; }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root { --line: #7A8279; --text-2: #D0D6CF; --glass: #1A1D1A; }
+}

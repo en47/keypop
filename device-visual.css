@@ -1,0 +1,117 @@
+/* ============================================================
+ * KeyPop 產品示意圖樣式（搭配 device-visual.js，可整組替換）
+ * 狀態由 .kpd 上的 data-* 屬性控制：
+ *   data-online = true | false | unknown
+ *   data-key    = in | out
+ *   data-led    = off | on | blink
+ *   data-sound  = true | false
+ * ============================================================ */
+
+.kpd {
+  --kpd-wave: var(--brand, #40594B);
+  --kpd-ground: #1E2A22;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.kpd-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.kpd-ground { fill: var(--kpd-ground); opacity: 0.2; }
+
+/* 小圖（面板標題旁）：不畫地面陰影與聲波，避免擁擠 */
+.kpd-compact .kpd-ground,
+.kpd-compact .kpd-waves { display: none; }
+
+/* ---------- 鑰匙推出／收回：鑰匙與滑鈕同步移動 ---------- */
+.kpd-key,
+.kpd-thumb {
+  transition: transform 640ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.kpd[data-key="out"] .kpd-key   { transform: translateY(-86px); }
+.kpd[data-key="out"] .kpd-thumb { transform: translateY(-96px); }
+
+/* ---------- LED ---------- */
+.kpd-led-core { fill: #E9ECE7; transition: fill 160ms ease; }
+.kpd-led-glow { opacity: 0; transition: opacity 160ms ease; }
+
+.kpd[data-led="on"] .kpd-led-core { fill: #FFFFFF; }
+.kpd[data-led="on"] .kpd-led-glow { opacity: 1; }
+.kpd[data-led="on"] .kpd-beam { opacity: 0.55; }
+
+/* 閃爍節奏與 ESP32 相同：亮 250 ms、暗 250 ms */
+.kpd[data-led="blink"] .kpd-led-glow { animation: kpd-blink 0.5s steps(1, end) infinite; }
+.kpd[data-led="blink"] .kpd-led-core { animation: kpd-blink-core 0.5s steps(1, end) infinite; }
+
+@keyframes kpd-blink {
+  0%   { opacity: 1; }
+  50%  { opacity: 0; }
+}
+.kpd[data-led="blink"] .kpd-beam { animation-name: kpd-blink-beam; }
+@keyframes kpd-blink-beam {
+  0%   { opacity: 0.55; }
+  50%  { opacity: 0; }
+}
+@keyframes kpd-blink-core {
+  0%   { fill: #FFFFFF; }
+  50%  { fill: #E9ECE7; }
+}
+
+/* ---------- 聲音尋找：聲波 ---------- */
+.kpd-wave {
+  fill: none;
+  stroke: var(--kpd-wave);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  opacity: 0;
+}
+.kpd[data-sound="true"] .kpd-wave { animation: kpd-wave 1.4s ease-out infinite; }
+
+@keyframes kpd-wave {
+  0%   { opacity: 0;    transform: translateX(-3px); }
+  30%  { opacity: 0.75; }
+  100% { opacity: 0;    transform: translateX(7px); }
+}
+
+/* ---------- 離線／連線中：變淡、去色、停止所有動態 ---------- */
+.kpd-unit { transition: opacity 300ms ease, filter 300ms ease; }
+.kpd[data-online="false"] .kpd-unit,
+.kpd[data-online="unknown"] .kpd-unit {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+.kpd[data-online="false"] *,
+.kpd[data-online="unknown"] * { animation: none !important; }
+
+.kpd-note {
+  margin: 0.75rem 0 0;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--text-2, #6A706A);
+}
+
+.kpd-brand {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  fill: #B3B9B1;
+}
+.kpd-brand-light { fill: #FFFFFF; opacity: 0.9; }
+
+/* ---------- 減少動態效果 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .kpd-key, .kpd-thumb, .kpd-unit { transition: none; }
+  /* 閃爍改成常亮顯示（文字狀態仍寫「閃爍中」） */
+  .kpd[data-led="blink"] .kpd-led-glow { animation: none; opacity: 1; }
+  .kpd[data-led="blink"] .kpd-beam { opacity: 0.55; }
+  .kpd[data-led="blink"] .kpd-led-core { animation: none; fill: #FFFFFF; }
+  /* 聲波改成靜態顯示 */
+  .kpd[data-sound="true"] .kpd-wave { animation: none; opacity: 0.6; }
+}

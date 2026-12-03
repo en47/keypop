@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <!-- viewport-fit=cover：版面延伸到瀏海／Home 條區域，再用 safe-area 內距避開 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F8F9F6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F110F" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-title" content="KeyPop">
+  <meta name="format-detection" content="telephone=no">
+  <title>KeyPop</title>
+
+  <!-- 地圖：Leaflet 1.9.4 負責操作、標記、精度範圍；
+       底圖是 OpenFreeMap 的向量圖磚，用 MapLibre GL 5.24.1 繪製（任何螢幕解析度都清晰），
+       maplibre-gl-leaflet 0.1.4 把兩者接起來。integrity 確保 CDN 檔案沒被竄改。 -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.css"
+        integrity="sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK" crossorigin="anonymous">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.1/dist/maplibre-gl.js"
+          integrity="sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL" crossorigin="anonymous" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.4/dist/leaflet-maplibre-gl.js"
+          integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin="anonymous" defer></script>
+
+  <link rel="stylesheet" href="style.css?v=202612032039">
+  <!-- 產品示意圖模組（獨立檔案，之後可整組替換成實體外觀） -->
+  <link rel="stylesheet" href="device-visual.css?v=202612032039">
+  <script src="device-visual.js?v=202612032039" defer></script>
+  <!-- app.js 是一般 script；Firebase 模組化 SDK 在 app.js 裡用 import() 從 gstatic 載入。
+       需要用網址開啟（本機伺服器或 GitHub Pages）。網址加上 ?mock 進入模擬模式。 -->
+  <script src="app.js?v=202612032039" defer></script>
+</head>
+<body>
+
+  <!-- 線性圖示（Feather Icons，MIT 授權） -->
+  <svg xmlns="http://www.w3.org/2000/svg" hidden>
+    <symbol id="i-sound" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
+    <symbol id="i-light" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><line x1="12" y1="1.5" x2="12" y2="3.5"/><line x1="12" y1="20.5" x2="12" y2="22.5"/><line x1="4.6" y1="4.6" x2="6" y2="6"/><line x1="18" y1="18" x2="19.4" y2="19.4"/><line x1="1.5" y1="12" x2="3.5" y2="12"/><line x1="20.5" y1="12" x2="22.5" y2="12"/><line x1="4.6" y1="19.4" x2="6" y2="18"/><line x1="18" y1="6" x2="19.4" y2="4.6"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6.5" y="6.5" width="11" height="11" rx="2"/></symbol>
+    <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="i-locate" viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></symbol>
+  </svg>
+
+  <!-- ============================================================
+       滿版地圖（Leaflet）
+       ============================================================ -->
+  <div class="map" id="map" role="region" aria-label="地圖：手機最後確認的位置"></div>
+  <p class="map-fallback" id="map-fallback" hidden>地圖載入失敗，請確認網路後重新整理。</p>
+
+  <!-- 左上字標＋右上地圖控制 -->
+  <header class="topbar">
+    <span class="wordmark">KeyPop</span>
+    <div class="map-controls" id="map-controls" role="group" aria-label="地圖控制" hidden>
+      <button class="ctrl" id="btn-recenter" type="button" aria-label="回到最後確認位置">
+        <svg class="icon" aria-hidden="true"><use href="#i-locate"/></svg>
+      </button>
+      <span class="ctrl-sep" aria-hidden="true"></span>
+      <button class="ctrl" id="btn-zoom-out" type="button" aria-label="縮小地圖">
+        <svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg>
+      </button>
+      <button class="ctrl" id="btn-zoom-in" type="button" aria-label="放大地圖">
+        <svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- 載入中／載入失敗 -->
+  <p class="boot" id="boot" role="status">載入中…</p>
+
+  <!-- ============================================================
+       登入（正式模式、尚未登入時）
+       ============================================================ -->
+  <section class="panel login" id="login" aria-labelledby="login-title" hidden>
+    <h1 class="login-title" id="login-title">登入</h1>
+    <p class="login-sub">用你的網頁帳號登入，才能查看 KeyPop、讓它響或閃。</p>
+    <form class="login-form" id="login-form" novalidate>
+      <label class="field-label" for="login-email">電子郵件</label>
+      <input class="field" id="login-email" name="email" type="email" autocomplete="username"
+             inputmode="email" autocapitalize="off" spellcheck="false" required>
+      <label class="field-label" for="login-password">密碼</label>
+      <input class="field" id="login-password" name="password" type="password"
+             autocomplete="current-password" required>
+      <p class="form-error" id="login-error" role="alert" hidden></p>
+      <button class="btn-primary" id="btn-login" type="submit">登入</button>
+    </form>
+    <p class="caption">登入會保留在這支手機上，下次打開不用再輸入。</p>
+  </section>
+
+  <!-- ============================================================
+       操作面板：手機是可拖曳的 Bottom Sheet，桌面是左側浮動面板
+       停靠高度：peek（收合）／half（半展開，預設）／full（完整展開）
+       ============================================================ -->
+  <section class="panel sheet" id="sheet" aria-label="KeyPop 操作面板" data-detent="half" hidden>
+    <div class="sheet-grip">
+      <button class="grabber" id="sheet-grabber" type="button" aria-label="面板：半展開。點一下切換高度">
+        <span aria-hidden="true"></span>
+      </button>
+    </div>
+
+    <div class="sheet-body" id="sheet-body">
+
+      <!-- 1. 標題列（收合時也看得到） -->
+      <div class="device-head" id="sheet-peek">
+        <div class="device-head-text">
+          <p class="sim-note" id="sim-note" hidden>模擬模式・未連接實體裝置</p>
+          <h1 class="device-name" id="device-name">我的 KeyPop</h1>
+          <p class="device-status" id="hero-status" data-tone="unknown">
+            <span class="dot" aria-hidden="true"></span><span id="hero-status-text">連線中…</span>
+          </p>
+          <button class="peek-loc" id="peek-loc" type="button">
+            <svg class="icon icon-xs" aria-hidden="true"><use href="#i-pin"/></svg>
+            <span id="peek-loc-text">尚未紀錄位置</span>
+          </button>
+        </div>
+        <div class="device-thumb" id="device-mini" aria-hidden="true"></div>
+      </div>
+
+      <!-- 2. 主要操作（半展開時看得到） -->
+      <div class="primary" id="sheet-primary">
+        <div class="actions">
+          <button class="action" id="btn-sound" type="button" data-action="sound" data-state="idle" aria-describedby="find-note">
+            <svg class="icon action-icon" aria-hidden="true"><use href="#i-sound"/></svg>
+            <span class="action-label">播放聲音</span>
+            <span class="action-sub">響 10 秒</span>
+            <span class="action-progress" aria-hidden="true"><span></span></span>
+          </button>
+          <button class="action" id="btn-light" type="button" data-action="light" data-state="idle" aria-describedby="find-note">
+            <svg class="icon action-icon" aria-hidden="true"><use href="#i-light"/></svg>
+            <span class="action-label">閃爍燈光</span>
+            <span class="action-sub">閃 10 秒</span>
+            <span class="action-progress" aria-hidden="true"><span></span></span>
+          </button>
+        </div>
+        <!-- 指令進度、結果、按鈕停用的原因（停用的按鈕按不到，原因要直接寫出來） -->
+        <p class="find-note" id="find-note" role="status" aria-live="polite" aria-atomic="true" hidden></p>
+
+        <button class="btn-primary btn-locate" id="btn-locate" type="button">
+          <svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>
+          <span class="btn-label">確認攜帶並紀錄位置</span>
+        </button>
+        <div class="loc-msg" id="loc-msg" role="status" aria-live="polite" hidden></div>
+      </div>
+
+      <!-- 3. 詳細資訊（完整展開時看得到） -->
+      <div class="details" id="sheet-details">
+        <div class="device-stage" id="device-visual"></div>
+
+        <h2 class="group-title">裝置</h2>
+        <dl class="list">
+          <div class="list-row"><dt>鑰匙</dt><dd id="dev-key">—</dd></div>
+          <div class="list-row"><dt>LED 燈</dt><dd id="dev-led">—</dd></div>
+          <div class="list-row"><dt>蜂鳴器</dt><dd id="dev-buzzer">—</dd></div>
+          <div class="list-row"><dt>ESP32 連線</dt><dd id="dev-online">—</dd></div>
+          <div class="list-row"><dt>最後回報</dt><dd id="dev-lastseen">—</dd></div>
+        </dl>
+        <p class="list-note" id="dev-stale" hidden>KeyPop 離線中，以上是最後一次回報的狀態，可能已經改變。</p>
+        <p class="list-note" id="phone-offline" hidden>手機目前沒有連上網路，以上狀態無法更新。</p>
+
+        <details class="disclosure" id="troubleshoot">
+          <summary>連線問題排除<svg class="icon icon-xs" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+          <ol>
+            <li>確認 ESP32 有接上電源（板子上的電源燈有亮）。</li>
+            <li>確認家裡 Wi-Fi 正常，ESP32 沒有離路由器太遠。</li>
+            <li>把 ESP32 重新插電，等約 30 秒，看是否恢復「在線」。</li>
+          </ol>
+          <p class="list-note">ESP32 每 5 秒回報一次；超過 15 秒沒回報就顯示離線。</p>
+        </details>
+
+        <h2 class="group-title">最後確認位置</h2>
+        <dl class="list" id="loc-stats" hidden>
+          <div class="list-row"><dt>紀錄時間</dt><dd id="loc-time">—</dd></div>
+          <div class="list-row"><dt>距今</dt><dd id="loc-ago">—</dd></div>
+          <div class="list-row"><dt>定位精度</dt><dd id="loc-acc">—</dd></div>
+        </dl>
+        <p class="list-note" id="loc-empty">還沒有紀錄。帶著鑰匙出門前，按「確認攜帶並紀錄位置」。</p>
+        <a class="list-link" id="btn-maps" href="#" target="_blank" rel="noopener" hidden>
+          用地圖 App 開啟<svg class="icon icon-xs" aria-hidden="true"><use href="#i-external"/></svg>
+        </a>
+        <p class="list-note">這是手機在你確認攜帶鑰匙時的位置，不是鑰匙的即時位置。KeyPop 沒有 GPS。</p>
+
+        <h2 class="group-title" id="account-title" hidden>帳號</h2>
+        <div class="list" id="account" hidden>
+          <div class="list-row"><span class="row-label">已登入</span><span class="row-value" id="account-email"></span></div>
+          <button class="list-button danger" id="btn-signout" type="button">登出</button>
+        </div>
+
+        <button class="list-button" id="btn-open-sim" type="button" aria-controls="sim-panel" aria-expanded="false" hidden>開啟模擬控制台</button>
+
+        <p class="caption sheet-foot" id="footer-mode">KeyPop・人機互動期末專題</p>
+        <p class="caption sheet-foot" id="map-credit">地圖資料 © OpenStreetMap 貢獻者・圖磚 OpenFreeMap © OpenMapTiles</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================
+       模擬控制台（只在模擬模式 ?mock 使用）
+       ============================================================ -->
+  <div class="panel sim" id="sim-panel" role="dialog" aria-modal="false" aria-labelledby="sim-title" hidden>
+    <div class="sim-head">
+      <h2 class="sim-title" id="sim-title">模擬控制台</h2>
+      <button class="text-button" id="btn-close-sim" type="button">完成</button>
+    </div>
+    <p class="caption">假裝 ESP32 與手機定位的各種情況。產品圖只在「模擬的 ESP32 回報」後才改變。</p>
+
+    <div class="list">
+      <label class="list-row" for="sim-online"><span class="row-label">裝置在線</span>
+        <input type="checkbox" class="switch" role="switch" id="sim-online" checked></label>
+      <label class="list-row" for="sim-key"><span class="row-label">鑰匙已推出</span>
+        <input type="checkbox" class="switch" role="switch" id="sim-key"></label>
+    </div>
+    <p class="list-note">關閉「裝置在線」後，約 15 秒才會判定離線（和真實情況相同）。</p>
+    <button class="list-button" id="sim-skip-wait" type="button" disabled>跳過 15 秒，立即判定離線</button>
+
+    <label class="field-label" for="sim-response">裝置收到指令後</label>
+    <select class="field" id="sim-response">
+      <option value="normal">正常執行（約 0.8 秒回應）</option>
+      <option value="slow">慢速回應（3 秒）</option>
+      <option value="none">不回應（測試 5 秒逾時）</option>
+      <option value="error">回報錯誤（error）</option>
+      <option value="expired">回報過期（expired）</option>
+    </select>
+    <label class="field-label" for="sim-geo">按「紀錄位置」時</label>
+    <select class="field" id="sim-geo">
+      <option value="success">定位成功</option>
+      <option value="denied">權限被拒</option>
+      <option value="unavailable">無法取得位置</option>
+      <option value="timeout">定位逾時</option>
+    </select>
+
+    <div class="sim-buttons">
+      <button class="list-button" id="sim-clear-loc" type="button">清除位置紀錄</button>
+      <button class="list-button" id="sim-reset" type="button">全部重設</button>
+    </div>
+    <details class="disclosure">
+      <summary>查看模擬資料（keypop/）<svg class="icon icon-xs" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+      <pre class="sim-json" id="sim-json"></pre>
+    </details>
+  </div>
+
+</body>
+</html>
