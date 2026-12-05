@@ -104,6 +104,7 @@ const MockStore = (() => {
         keyExtended: false,
         led: 'off',
         buzzer: false,
+        network: '家中 Wi-Fi',
         ackId: 0,
         ackResult: 'done',
         ackAt: now,
@@ -173,6 +174,7 @@ const MockDevice = (() => {
       keyExtended: dev.keyExtended,
       led: dev.led,
       buzzer: dev.buzzer,
+      network: '家中 Wi-Fi',
       ...extra,
     });
   }
@@ -675,39 +677,79 @@ async function onLocatePress() {
 }
 
 /** 定位錯誤 → 原因＋iPhone 上的解決步驟 */
+/** 目前是哪一種裝置（定位權限的設定位置不同） */
+function devicePlatform() {
+  const ua = navigator.userAgent;
+  // iPadOS 的 Safari 會自稱是 Mac，用觸控點數區分
+  if (/iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'ios';
+  if (/Android/.test(ua)) return 'android';
+  if (/Macintosh/.test(ua)) return 'mac';
+  return 'desktop';
+}
+
+/** 電腦上定位失敗時的共同提醒：不需要在電腦上定位，手機紀錄後會自動同步 */
+const DESKTOP_SYNC_HINT = '展示時不需要在電腦上定位：用手機按「確認攜帶並紀錄位置」，位置會自動同步到這裡。';
+
 function geoErrorMessage(err) {
+  const platform = devicePlatform();
+  const onComputer = platform === 'mac' || platform === 'desktop';
   switch (err && err.code) {
     case 1:
+      if (platform === 'ios') {
+        return {
+          tone: 'error',
+          title: '沒有定位權限',
+          body: 'KeyPop 需要你同意才能紀錄位置。請在 iPhone 上：',
+          steps: [
+            '開啟「設定」→「隱私權與安全性」→「定位服務」，確認已開啟，並把「Safari 網站」設為「使用 App 期間」。',
+            '開啟「設定」→「App」→「Safari」→「位置」，改成「詢問」或「允許」（較舊的 iOS 在「設定」→「Safari」）。',
+            '回到這個頁面重新整理，再按一次「確認攜帶並紀錄位置」。',
+          ],
+        };
+      }
+      if (platform === 'mac') {
+        return {
+          tone: 'error',
+          title: '這台 Mac 沒有允許定位',
+          body: DESKTOP_SYNC_HINT + '若要在這台 Mac 上紀錄：',
+          steps: [
+            '開啟「系統設定」→「隱私權與安全性」→「定位服務」，打開你正在用的瀏覽器（Safari 或 Google Chrome）。',
+            '點網址列左邊的圖示，把這個網站的「位置」改成「允許」。',
+            '完全結束瀏覽器（⌘Q）再打開，重新按一次。',
+          ],
+        };
+      }
       return {
         tone: 'error',
         title: '沒有定位權限',
-        body: 'KeyPop 需要你同意才能紀錄位置。請在 iPhone 上：',
-        steps: [
-          '開啟「設定」→「隱私權與安全性」→「定位服務」，確認已開啟，並把「Safari 網站」設為「使用 App 期間」。',
-          '開啟「設定」→「App」→「Safari」→「位置」，改成「詢問」或「允許」（較舊的 iOS 在「設定」→「Safari」）。',
-          '回到這個頁面重新整理，再按一次「確認攜帶並紀錄位置」。',
-        ],
+        body: onComputer
+          ? DESKTOP_SYNC_HINT + '若要在這台電腦上紀錄，請點網址列左邊的圖示，把「位置」改成「允許」後重新整理。'
+          : '請在瀏覽器的網站設定裡，把這個網站的「位置」改成「允許」，再重新整理。',
       };
     case 2:
       return {
         tone: 'error',
         title: '目前無法取得位置',
-        body: '手機收不到定位訊號。請確認「定位服務」已開啟，移到靠窗或室外，再試一次。',
+        body: onComputer
+          ? '這台電腦無法判斷位置（電腦通常沒有 GPS，也可能被系統關閉定位）。' + DESKTOP_SYNC_HINT
+          : '手機收不到定位訊號。請確認「定位服務」已開啟，移到靠窗或室外，再試一次。',
       };
     case 3:
       return {
         tone: 'error',
         title: '定位逾時',
-        body: '等太久還沒取得位置。請到訊號較好的地方再試一次。',
+        body: onComputer
+          ? '等太久還沒取得位置。' + DESKTOP_SYNC_HINT
+          : '等太久還沒取得位置。請到訊號較好的地方再試一次。',
       };
     case 'insecure':
       return {
         tone: 'error',
         title: '這個網址不能定位',
-        body: 'iPhone 只允許 https:// 開頭的網址使用定位。請改用 GitHub Pages 的網址開啟這個頁面。',
+        body: '瀏覽器只允許 https:// 開頭的網址使用定位。請改用 https://en47.github.io/keypop/ 開啟。',
       };
     case 'unsupported':
-      return { tone: 'error', title: '這個瀏覽器不支援定位', body: '請改用 iPhone 的 Safari 開啟。' };
+      return { tone: 'error', title: '這個瀏覽器不支援定位', body: '請改用手機的 Safari 開啟。' };
     default:
       return { tone: 'error', title: '定位失敗', body: '發生未知錯誤，請再試一次。' };
   }
@@ -1357,9 +1399,11 @@ function renderDevice() {
   };
 
   if (!s) {
-    ['dev-online', 'dev-lastseen', 'dev-key', 'dev-led', 'dev-buzzer'].forEach((id) => set(id, '—'));
+    ['dev-online', 'dev-network', 'dev-lastseen', 'dev-key', 'dev-led', 'dev-buzzer'].forEach((id) => set(id, '—'));
   } else {
     set('dev-online', online ? '在線' : '離線', online ? 'tone-ok' : 'tone-off');
+    // ESP32 目前用哪個網路（家中 Wi-Fi／手機熱點）；舊版程式沒有這個欄位就顯示 —
+    set('dev-network', s.network ? s.network + stale : '—');
 
     const ls = $('dev-lastseen');
     if (Number.isFinite(s.lastSeen)) {

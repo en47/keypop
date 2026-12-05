@@ -25,13 +25,13 @@
   <script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.4/dist/leaflet-maplibre-gl.js"
           integrity="sha384-tXYNKOHx4T02jMP7YYCtBxPIv1B5gaA5mcVPBzqMp6d7VzWzxJgI2aWF/nJLrQdS" crossorigin="anonymous" defer></script>
 
-  <link rel="stylesheet" href="style.css?v=202612032039">
+  <link rel="stylesheet" href="style.css?v=202612041342">
   <!-- 產品示意圖模組（獨立檔案，之後可整組替換成實體外觀） -->
-  <link rel="stylesheet" href="device-visual.css?v=202612032039">
-  <script src="device-visual.js?v=202612032039" defer></script>
+  <link rel="stylesheet" href="device-visual.css?v=202612041342">
+  <script src="device-visual.js?v=202612041342" defer></script>
   <!-- app.js 是一般 script；Firebase 模組化 SDK 在 app.js 裡用 import() 從 gstatic 載入。
        需要用網址開啟（本機伺服器或 GitHub Pages）。網址加上 ?mock 進入模擬模式。 -->
-  <script src="app.js?v=202612032039" defer></script>
+  <script src="app.js?v=202612041342" defer></script>
 </head>
 <body>
 
@@ -161,6 +161,7 @@
           <div class="list-row"><dt>LED 燈</dt><dd id="dev-led">—</dd></div>
           <div class="list-row"><dt>蜂鳴器</dt><dd id="dev-buzzer">—</dd></div>
           <div class="list-row"><dt>ESP32 連線</dt><dd id="dev-online">—</dd></div>
+          <div class="list-row"><dt>ESP32 網路</dt><dd id="dev-network">—</dd></div>
           <div class="list-row"><dt>最後回報</dt><dd id="dev-lastseen">—</dd></div>
         </dl>
         <p class="list-note" id="dev-stale" hidden>KeyPop 離線中，以上是最後一次回報的狀態，可能已經改變。</p>
@@ -170,7 +171,7 @@
           <summary>連線問題排除<svg class="icon icon-xs" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
           <ol>
             <li>確認 ESP32 有接上電源（板子上的電源燈有亮）。</li>
-            <li>確認家裡 Wi-Fi 正常，ESP32 沒有離路由器太遠。</li>
+            <li>確認家裡 Wi-Fi 或手機熱點已開啟（iPhone 熱點要打開「最大化相容性」），ESP32 沒有離太遠。</li>
             <li>把 ESP32 重新插電，等約 30 秒，看是否恢復「在線」。</li>
           </ol>
           <p class="list-note">ESP32 每 5 秒回報一次；超過 15 秒沒回報就顯示離線。</p>
